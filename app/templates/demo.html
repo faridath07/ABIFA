@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Banquier Vocal — Démo</title>
+  <style>
+    :root { --vert: #14532d; --clair: #eef4f0; --texte: #17231c; --vert-clair: #dcf5e6; --rouge: #8a1c13; --rouge-clair: #fdecea; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: #f5f7f5; color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.45; }
+    .telephone { max-width: 480px; height: 100dvh; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; background: var(--clair); box-shadow: 0 2px 14px rgba(20, 83, 45, 0.12); }
+    .en-tete { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--vert); color: #fff; }
+    .avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #fff; color: var(--vert); display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; }
+    .en-tete h1 { margin: 0; font-size: 1.05rem; }
+    .en-tete p { margin: 0; font-size: 0.78rem; color: #d8eadf; overflow-wrap: anywhere; }
+    .badge { margin-left: auto; padding: 4px 8px; border-radius: 99px; background: #fff; color: var(--vert); font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+    .conversation { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .ligne { display: flex; }
+    .ligne.droite { justify-content: flex-end; }
+    .ligne.gauche { justify-content: flex-start; }
+    .bloc { max-width: 86%; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+    .ligne.droite .bloc { align-items: flex-end; }
+    .bulle { max-width: 100%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; box-shadow: 0 1px 4px rgba(20, 83, 45, 0.08); }
+    .bulle.commercant { background: var(--vert-clair); border-bottom-right-radius: 5px; }
+    .bulle.bot { border-bottom-left-radius: 5px; }
+    .bulle.erreur { background: var(--rouge-clair); color: var(--rouge); border-bottom-left-radius: 5px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { min-height: 44px; border: 1px solid var(--vert); border-radius: 10px; background: #fff; color: var(--vert); font: inherit; font-weight: 600; padding: 8px 12px; cursor: pointer; }
+    button:hover:not(:disabled) { background: var(--clair); }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .action { min-height: 38px; font-size: 0.86rem; }
+    .chargement, .etat-micro { margin: 0 14px 6px; padding: 6px 10px; border-radius: 8px; background: #fff; color: #345446; font-size: 0.82rem; font-weight: 600; }
+    .etat-micro { color: var(--rouge); }
+    .barre { border-top: 1px solid #dce6df; background: #fff; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .raccourcis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .saisie { display: flex; gap: 8px; align-items: center; }
+    .saisie button { flex: none; }
+    .micro { min-width: 74px; background: var(--vert); color: #fff; }
+    .micro:hover:not(:disabled) { background: #0f4224; }
+    input { flex: 1; min-width: 0; min-height: 44px; border: 1px solid #b9cabe; border-radius: 10px; padding: 8px 12px; font: inherit; background: #fff; color: var(--texte); }
+    a { color: var(--vert); font-weight: 700; }
+    .masque { display: none !important; }
+    @media (max-width: 380px) { .en-tete p { font-size: 0.72rem; } .raccourcis { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body data-phone="{{ merchant_phone }}" data-name="{{ nom_commercant }}">
+  <main class="telephone">
+    <header class="en-tete">
+      <div class="avatar">BV</div>
+      <div>
+        <h1>Banquier Vocal</h1>
+        <p>{{ nom_commercant }} — {{ merchant_phone }}</p>
+      </div>
+      <span id="mode" class="badge masque">Mode démonstration</span>
+    </header>
+
+    <div id="conversation" class="conversation" aria-live="polite"></div>
+    <div id="chargement" class="chargement masque" role="status">Traitement en cours...</div>
+    <div id="etat-micro" class="etat-micro masque" role="status"></div>
+
+    <form id="formulaire" class="barre" autocomplete="off">
+      <div class="raccourcis">
+        <button type="button" id="solde">Mon solde</button>
+        <button type="button" id="releve">Générer mon relevé</button>
+      </div>
+      <div class="saisie">
+        <button type="button" id="micro" class="micro" aria-label="Démarrer l'enregistrement">Micro</button>
+        <input id="texte" type="text" placeholder="Écrivez votre message..." aria-label="Votre message">
+        <button type="submit" id="envoyer">Envoyer</button>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const MOCK = new URLSearchParams(location.search).get("mock") === "1";
+      const TELEPHONE = document.body.dataset.phone;
+      const conversation = document.getElementById("conversation");
+      const formulaire = document.getElementById("formulaire");
+      const champTexte = document.getElementById("texte");
+      const boutonMicro = document.getElementById("micro");
+      const boutonSolde = document.getElementById("solde");
+      const boutonReleve = document.getElementById("releve");
+      const chargement = document.getElementById("chargement");
+      const etatMicro = document.getElementById("etat-micro");
+      const badge = document.getElementById("mode");
+
+      let pendingId = null;
+      let enregistreur = null;
+      let morceaux = [];
+      let chrono = null;
+      let debutEnregistrement = 0;
+      let enCours = false;
+
+      if (MOCK) {
+        badge.classList.remove("masque");
+      }
+
+      function fcfa(valeur) {
+        return String(Math.round(Number(valeur) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+      }
+
+      function ajouterLigne(classe) {
+        const ligne = document.createElement("div");
+        ligne.className = "ligne " + classe;
+        conversation.appendChild(ligne);
+        conversation.scrollTop = conversation.scrollHeight;
+        return ligne;
+      }
+
+      function ajouterMessage(expediteur, texte) {
+        const ligne = ajouterLigne(expediteur === "commercant" ? "droite" : "gauche");
+        const bulle = document.createElement("div");
+        bulle.className = "bulle " + expediteur;
+        bulle.textContent = texte;
+        ligne.appendChild(bulle);
+        conversation.scrollTop = conversation.scrollHeight;
+        return bulle;
+      }
+
+      function creerBouton(label) {
+        const bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.className = "action";
+        bouton.textContent = label;
+        return bouton;
+      }
+
+      function ajouterBot(texte, attente) {
+        const ligne = ajouterLigne("gauche");
+        const bloc = document.createElement("div");
+        bloc.className = "bloc";
+        const bulle = document.createElement("div");
+        bulle.className = "bulle bot";
+        bulle.textContent = texte;
+        bloc.appendChild(bulle);
+        if (attente) {
+          const actions = document.createElement("div");
+          actions.className = "actions";
+          const oui = creerBouton("Oui, c'est bon");
+          const non = creerBouton("Non");
+          actions.appendChild(oui);
+          actions.appendChild(non);
+          bloc.appendChild(actions);
+          oui.addEventListener("click", function () {
+            confirmer(true, actions, [oui, non], attente);
+          });
+          non.addEventListener("click", function () {
+            confirmer(false, actions, [oui, non], attente);
+          });
+        }
+        ligne.appendChild(bloc);
+        conversation.scrollTop = conversation.scrollHeight;
+      }
+
+      function afficherChargement(actif) {
+        chargement.classList.toggle("masque", !actif);
+      }
+
+      async function simulerChargement() {
+        afficherChargement(true);
+        await new Promise(function (resolve) {
+          setTimeout(resolve, 450);
+        });
+        afficherChargement(false);
+      }
+
+      async function requete(url, options) {
+        afficherChargement(true);
+        try {
+          const reponse = await fetch(url, options);
+          let donnees = null;
+          try {
+            donnees = await reponse.json();
+          } catch (erreurJson) {
+            console.error(erreurJson);
+          }
+          if (!reponse.ok) {
+            if (reponse.status === 400 && donnees && donnees.message) {
+              ajouterBot(donnees.message, null);
+              return null;
+            }
+            throw new Error("HTTP " + reponse.status + " sur " + url);
+          }
+          return donnees;
+        } catch (erreur) {
+          console.error(erreur);
+          ajouterMessage("erreur", "Une erreur est survenue, réessayez");
+          return null;
+        } finally {
+          afficherChargement(false);
+        }
+      }
+
+      function traiterReponse(donnees) {
+        if (!donnees) {
+          return;
+        }
+        if (donnees.transcript) {
+          ajouterMessage("commercant", donnees.transcript);
+        }
+        pendingId = donnees.pending_id || null;
+        ajouterBot(donnees.message || "Je n'ai pas compris, pouvez-vous répéter ?", pendingId);
+      }
+
+      async function confirmer(accepte, actions, boutons, identifiant) {
+        boutons.forEach(function (bouton) {
+          bouton.disabled = true;
+        });
+        pendingId = null;
+        if (MOCK) {
+          await simulerChargement();
+          ajouterBot(
+            accepte
+              ? "C'est enregistré. Solde du jour : 122 500 F."
+              : "D'accord, j'annule. Redites-moi la vente.",
+            null
+          );
+          return;
+        }
+        const donnees = await requete("/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pending_id: identifiant, accepted: accepte })
+        });
+        if (donnees) {
+          ajouterBot(donnees.message, null);
+        }
+      }
+
+      async function envoyerTexte(texte) {
+        if (!texte) {
+          return;
+        }
+        ajouterMessage("commercant", texte);
+        if (MOCK) {
+          await simulerChargement();
+          traiterReponse({
+            transcript: texte,
+            operations: [],
+            message: "J'ai compris : vente, 2 cartons, 18 000 F. C'est bon ?",
+            pending_id: "mock"
+          });
+          return;
+        }
+        const donnees = await requete("/text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: texte,
+            merchant_phone: TELEPHONE,
+            pending_id: pendingId
+          })
+        });
+        traiterReponse(donnees);
+      }
+
+      async function envoyerAudio(blob, nom) {
+        if (MOCK) {
+          await simulerChargement();
+          traiterReponse({
+            transcript: "j'ai vendu deux cartons à dix-huit mille francs",
+            operations: [],
+            message: "J'ai compris : vente, 2 cartons, 18 000 F. C'est bon ?",
+            pending_id: "mock"
+          });
+          return;
+        }
+        const corps = new FormData();
+        corps.append("file", blob, nom);
+        corps.append("merchant_phone", TELEPHONE);
+        if (pendingId) {
+          corps.append("pending_id", pendingId);
+        }
+        const donnees = await requete("/audio", { method: "POST", body: corps });
+        traiterReponse(donnees);
+      }
+
+      function mimeAudio() {
+        if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) {
+          return "";
+        }
+        const candidats = [
+          "audio/webm;codecs=opus",
+          "audio/webm",
+          "audio/mp4",
+          "audio/ogg;codecs=opus",
+          "audio/wav"
+        ];
+        for (const candidat of candidats) {
+          if (MediaRecorder.isTypeSupported(candidat)) {
+            return candidat;
+          }
+        }
+        return "";
+      }
+
+      function microIndisponible() {
+        ajouterMessage("bot", "Le micro n'est pas disponible. Utilisez la saisie texte.");
+      }
+
+      function duree() {
+        const secondes = Math.floor((Date.now() - debutEnregistrement) / 1000);
+        return Math.floor(secondes / 60) + ":" + String(secondes % 60).padStart(2, "0");
+      }
+
+      function demarrerChrono() {
+        debutEnregistrement = Date.now();
+        etatMicro.textContent = "Enregistrement... 0:00";
+        etatMicro.classList.remove("masque");
+        chrono = setInterval(function () {
+          etatMicro.textContent = "Enregistrement... " + duree();
+        }, 1000);
+      }
+
+      async function demarrerMicro() {
+        if (MOCK) {
+          enCours = true;
+          boutonMicro.textContent = "Arrêter l'enregistrement";
+          boutonMicro.setAttribute("aria-label", "Arrêter l'enregistrement");
+          demarrerChrono();
+          return;
+        }
+        if (
+          !window.isSecureContext ||
+          !navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia ||
+          !window.MediaRecorder
+        ) {
+          microIndisponible();
+          return;
+        }
+        try {
+          const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const type = mimeAudio();
+          enregistreur = new MediaRecorder(flux, type ? { mimeType: type } : undefined);
+          morceaux = [];
+          enregistreur.addEventListener("dataavailable", function (evenement) {
+            if (evenement.data && evenement.data.size > 0) {
+              morceaux.push(evenement.data);
+            }
+          });
+          enregistreur.addEventListener("stop", function () {
+            flux.getTracks().forEach(function (piste) {
+              piste.stop();
+            });
+            const typeFinal = enregistreur.mimeType || type || "audio/webm";
+            const blob = new Blob(morceaux, { type: typeFinal });
+            const nom = typeFinal.indexOf("mp4") >= 0
+              ? "note.m4a"
+              : typeFinal.indexOf("ogg") >= 0
+                ? "note.ogg"
+                : typeFinal.indexOf("wav") >= 0
+                  ? "note.wav"
+                  : "note.webm";
+            enregistreur = null;
+            envoyerAudio(blob, nom);
+          });
+          enregistreur.start();
+          enCours = true;
+          boutonMicro.textContent = "Arrêter l'enregistrement";
+          boutonMicro.setAttribute("aria-label", "Arrêter l'enregistrement");
+          demarrerChrono();
+        } catch (erreur) {
+          console.error(erreur);
+          microIndisponible();
+        }
+      }
+
+      function arreterMicro() {
+        enCours = false;
+        if (chrono) {
+          clearInterval(chrono);
+          chrono = null;
+        }
+        etatMicro.classList.add("masque");
+        boutonMicro.textContent = "Micro";
+        boutonMicro.setAttribute("aria-label", "Démarrer l'enregistrement");
+        if (MOCK) {
+          envoyerAudio(new Blob(["audio simulée"], { type: "audio/webm" }), "note.webm");
+          return;
+        }
+        if (enregistreur && enregistreur.state !== "inactive") {
+          enregistreur.stop();
+        } else {
+          microIndisponible();
+        }
+      }
+
+      async function afficherSolde() {
+        let bilan;
+        if (MOCK) {
+          await simulerChargement();
+          bilan = {
+            ventes: 157000,
+            achats: 34000,
+            depenses: 500,
+            solde: 122500,
+            jours_renseignes: 6
+          };
+        } else {
+          bilan = await requete("/bilan?merchant_phone=" + encodeURIComponent(TELEPHONE));
+          if (!bilan) {
+            return;
+          }
+        }
+        ajouterBot(
+          "Ventes : " + fcfa(bilan.ventes) + " FCFA\n" +
+          "Achats : " + fcfa(bilan.achats) + " FCFA\n" +
+          "Dépenses : " + fcfa(bilan.depenses) + " FCFA\n" +
+          "Solde : " + fcfa(bilan.solde) + " FCFA\n" +
+          "Jours renseignés : " + bilan.jours_renseignes + ".",
+          null
+        );
+      }
+
+      function creerLien(href, label) {
+        const lien = document.createElement("a");
+        try {
+          const cible = new URL(href, location.href);
+          if (cible.protocol !== "http:" && cible.protocol !== "https:") {
+            throw new Error("Protocole non autorisé : " + cible.protocol);
+          }
+          lien.href = cible.href;
+        } catch (erreur) {
+          console.error(erreur);
+          lien.href = "#";
+        }
+        lien.textContent = label;
+        lien.target = "_blank";
+        lien.rel = "noopener noreferrer";
+        return lien;
+      }
+
+      async function genererReleve() {
+        let donnees;
+        if (MOCK) {
+          await simulerChargement();
+          donnees = { url: "/verif/demo", pdf_url: "/releve.pdf?token=demo" };
+        } else {
+          donnees = await requete("/releve", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ merchant_phone: TELEPHONE })
+          });
+          if (!donnees) {
+            return;
+          }
+        }
+        if (!donnees.url || !donnees.pdf_url) {
+          ajouterBot("Le relevé n'est pas disponible.", null);
+          return;
+        }
+        const ligne = ajouterLigne("gauche");
+        const bulle = document.createElement("div");
+        bulle.className = "bulle bot";
+        bulle.appendChild(document.createTextNode("Votre relevé est prêt : "));
+        bulle.appendChild(creerLien(donnees.url, "Voir le relevé"));
+        bulle.appendChild(document.createTextNode(" · "));
+        bulle.appendChild(creerLien(donnees.pdf_url, "Télécharger le PDF"));
+        ligne.appendChild(bulle);
+        conversation.scrollTop = conversation.scrollHeight;
+      }
+
+      formulaire.addEventListener("submit", function (evenement) {
+        evenement.preventDefault();
+        const texte = champTexte.value.trim();
+        champTexte.value = "";
+        envoyerTexte(texte);
+      });
+
+      boutonMicro.addEventListener("click", function () {
+        if (enCours) {
+          arreterMicro();
+        } else {
+          demarrerMicro();
+        }
+      });
+
+      boutonSolde.addEventListener("click", afficherSolde);
+      boutonReleve.addEventListener("click", genererReleve);
+
+      ajouterBot("Bonjour, je suis votre banquier vocal. Utilisez le micro ou écrivez votre message.", null);
+    })();
+  </script>
+</body>
+</html>
