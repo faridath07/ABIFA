@@ -1,1 +1,111 @@
-<h1>Page microfinance</h1>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relevé d'activité</title>
+  <style>
+    :root { --vert: #14532d; --clair: #eef4f0; --texte: #17231c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f7f5; color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.45; }
+    .enveloppe { max-width: 760px; margin: 0 auto; padding: 18px; }
+    .carte { background: #fff; border-radius: 14px; padding: 18px; margin: 14px 0; box-shadow: 0 2px 10px rgba(20, 83, 45, 0.08); }
+    h1 { margin: 0 0 8px; color: var(--vert); font-size: 1.5rem; }
+    h2 { margin: 0 0 6px; font-size: 1rem; color: #345446; }
+    p { margin: 4px 0; }
+    .sous-titre { color: #4c5e54; }
+    .bandeau { background: var(--clair); border-left: 5px solid var(--vert); border-radius: 10px; padding: 14px 16px; margin: 14px 0; font-weight: 600; }
+    .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .grille .carte { margin: 0; }
+    .valeur { font-size: 1.35rem; font-weight: 700; color: var(--vert); }
+    .barre { height: 10px; background: #dce6df; border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
+    .barre > span { display: block; height: 100%; background: var(--vert); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 8px; border-bottom: 1px solid #e4eae6; text-align: left; white-space: nowrap; }
+    th { color: #345446; }
+    .defilement { overflow-x: auto; }
+    footer { font-size: 0.85rem; color: #4c5e54; }
+    @media (max-width: 480px) { .enveloppe { padding: 10px; } .carte { padding: 14px; } }
+  </style>
+</head>
+<body>
+  <main class="enveloppe">
+    {% if not valide %}
+      <section class="carte">
+        <h1>Relevé d'activité</h1>
+        <p>Relevé non valide ou expiré</p>
+      </section>
+    {% else %}
+      <header class="carte">
+        <h1>Relevé d'activité</h1>
+        <p>{{ summary.nom }} — {{ summary.metier }}</p>
+        <p class="sous-titre">Période : du {{ summary.debut }} au {{ summary.fin }}</p>
+      </header>
+
+      <section class="bandeau">
+        Relevé déclaratif, non certifié. Données saisies par le commerçant,
+        {{ (summary.part_recoupee * 100)|round|int }} % recoupées par SMS.
+      </section>
+
+      <section class="grille">
+        <div class="carte"><h2>Ventes</h2><p class="valeur">{{ summary.ventes|fcfa }} FCFA</p></div>
+        <div class="carte"><h2>Achats</h2><p class="valeur">{{ summary.achats|fcfa }} FCFA</p></div>
+        <div class="carte"><h2>Dépenses</h2><p class="valeur">{{ summary.depenses|fcfa }} FCFA</p></div>
+        <div class="carte"><h2>Solde</h2><p class="valeur">{{ summary.solde|fcfa }} FCFA</p></div>
+      </section>
+
+      <section class="carte">
+        <h2>Régularité</h2>
+        <p>Jours renseignés : {{ summary.jours_renseignes }} sur {{ summary.nb_jours_periode }}</p>
+        <div class="barre"><span style="width: {{ (summary.regularite * 100)|round|int }}%"></span></div>
+        <p class="sous-titre">{{ (summary.regularite * 100)|round|int }} % de la période — {{ summary.nb_operations }} opérations</p>
+      </section>
+
+      {% if summary.detail_hebdo %}
+        <section class="carte">
+          <h2>Détail par semaine</h2>
+          <div class="defilement">
+            <table>
+              <thead><tr><th>Semaine</th><th>Du</th><th>Au</th><th>Ventes</th><th>Achats</th><th>Dépenses</th><th>Solde</th></tr></thead>
+              <tbody>
+                {% for semaine in summary.detail_hebdo %}
+                  <tr>
+                    <td>{{ semaine.semaine }}</td>
+                    <td>{{ semaine.debut }}</td>
+                    <td>{{ semaine.fin }}</td>
+                    <td>{{ semaine.ventes|fcfa }}</td>
+                    <td>{{ semaine.achats|fcfa }}</td>
+                    <td>{{ semaine.depenses|fcfa }}</td>
+                    <td>{{ semaine.solde|fcfa }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if summary.detail_depenses %}
+        <section class="carte">
+          <h2>Détail des dépenses</h2>
+          <div class="defilement">
+            <table>
+              <thead><tr><th>Libellé</th><th>Total</th></tr></thead>
+              <tbody>
+                {% for depense in summary.detail_depenses %}
+                  <tr><td>{{ depense.label }}</td><td>{{ depense.total|fcfa }} FCFA</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      <footer class="carte">
+        <p>Généré le {{ generated_at[:10] }} — expire le {{ expires_at[:10] }}</p>
+        <p>Lien partagé avec l'accord du commerçant, révocable par lui</p>
+      </footer>
+    {% endif %}
+  </main>
+</body>
+</html>
