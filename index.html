@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Banquier Vocal</title>
+</head>
+<body>
+  <h1>Banquier Vocal</h1>
+  <button id="bouton">Parler</button>
+  <p id="resultat"></p>
+
+  <script>
+    let recorder;
+    let chunks = [];
+    const bouton = document.getElementById("bouton");
+    const resultat = document.getElementById("resultat");
+
+    bouton.onclick = async () => {
+      if (recorder && recorder.state === "recording") {
+        recorder.stop();
+        bouton.textContent = "Parler";
+        return;
+      }
+      const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recorder = new MediaRecorder(flux);
+      chunks = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.onstop = async () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType });
+        const form = new FormData();
+        form.append("fichier", blob, "note.webm");
+        const rep = await fetch("/audio", { method: "POST", body: form });
+        resultat.textContent = JSON.stringify(await rep.json());
+        flux.getTracks().forEach((t) => t.stop());
+      };
+      recorder.start();
+      bouton.textContent = "Arrêter";
+    };
+  </script>
+</body>
+</html>
