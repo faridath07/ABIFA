@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accès microfinance</title>
+  <style>
+    :root { --vert: #14532d; --clair: #eef4f0; --texte: #17231c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f7f5; color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.45; }
+    .carte { max-width: 420px; margin: 8vh auto; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 10px rgba(20, 83, 45, 0.08); }
+    h1 { margin: 0 0 12px; color: var(--vert); font-size: 1.35rem; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { width: 100%; padding: 10px; border: 1px solid #b8c8be; border-radius: 8px; font-size: 1rem; }
+    button { width: 100%; margin-top: 14px; padding: 11px; border: 0; border-radius: 8px; background: var(--vert); color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    .erreur { background: #fdecec; color: #8a2020; border-radius: 8px; padding: 10px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <main class="carte">
+    <h1>Accès microfinance</h1>
+    {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+    <form method="post" action="/mfi/login">
+      <label for="password">Mot de passe</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Se connecter</button>
+    </form>
+  </main>
+</body>
+</html>

@@ -1,1 +1,75 @@
-<h1>Page microfinance</h1>.
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commerçants ayant accepté le partage</title>
+  <style>
+    :root { --vert: #14532d; --clair: #eef4f0; --texte: #17231c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f7f5; color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.45; }
+    .enveloppe { max-width: 1100px; margin: 0 auto; padding: 18px; }
+    .carte { background: #fff; border-radius: 14px; padding: 18px; margin: 14px 0; box-shadow: 0 2px 10px rgba(20, 83, 45, 0.08); }
+    h1 { margin: 0 0 8px; color: var(--vert); font-size: 1.5rem; }
+    p { margin: 4px 0; }
+    .note { background: var(--clair); border-left: 5px solid var(--vert); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+    .defilement { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 9px; border-bottom: 1px solid #e4eae6; text-align: left; white-space: nowrap; }
+    th { color: #345446; background: #f7faf8; }
+    a { color: var(--vert); font-weight: 600; }
+    .deconnexion { display: inline-block; margin-top: 12px; }
+    @media (max-width: 480px) { .enveloppe { padding: 10px; } .carte { padding: 14px; } }
+  </style>
+</head>
+<body>
+  <main class="enveloppe">
+    <header class="carte">
+      <h1>Commerçants ayant accepté le partage</h1>
+      <p class="note">Seuls les commerçants consentants figurent ici. Données déclaratives, non certifiées.</p>
+      <a class="deconnexion" href="/mfi/logout">Se déconnecter</a>
+    </header>
+
+    <section class="carte">
+      {% if commercants %}
+        <div class="defilement">
+          <table>
+            <thead>
+              <tr>
+                <th>Nom</th>
+                <th>Métier</th>
+                <th>Régularité</th>
+                <th>Jours renseignés</th>
+                <th>Durée d'historique</th>
+                <th>Solde moyen / semaine</th>
+                <th>Part recoupée par SMS</th>
+                <th>Relevé</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in commercants %}
+                <tr>
+                  <td>{{ c.nom }}</td>
+                  <td>{{ c.metier }}</td>
+                  <td>{{ (c.regularite * 100)|round|int }} %</td>
+                  <td>{{ c.jours_renseignes }}</td>
+                  <td>{{ c.duree_historique_jours }} jours</td>
+                  <td>{{ c.solde_moyen_par_semaine|fcfa }} FCFA</td>
+                  <td>{{ (c.part_recoupee * 100)|round|int }} %</td>
+                  <td>
+                    {% if c.releve_token %}
+                      <a href="/verif/{{ c.releve_token }}">Voir le relevé</a>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>Aucun commerçant consentant sur cette période.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
